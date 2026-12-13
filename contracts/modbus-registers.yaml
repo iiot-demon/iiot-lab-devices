@@ -1,0 +1,35 @@
+# Stable device-side interface; transport remains plaintext Modbus in Scenario 1.
+version: 1
+modbus:
+  unit_id: 1
+  internal_tcp_port: 5020
+  sensors:
+    temperature:
+      function: 4
+      address: 0
+      count: 1
+      encoding: int16
+      scale: 100
+      unit: degC
+    level:
+      function: 4
+      address: 0
+      count: 1
+      encoding: int16
+      scale: 100
+      unit: percent
+  actuators:
+    heater:
+      read_function: 1
+      write_function: 5
+      coil_address: 0
+    valve:
+      read_function: 1
+      write_function: 5
+      coil_address: 0
+  host_port_mapping:
+    # These are deployment choices owned by iiot-lab-infra, here only documented.
+    temperature: 15020
+    level: 15021
+    heater: 15030
+    valve: 15031

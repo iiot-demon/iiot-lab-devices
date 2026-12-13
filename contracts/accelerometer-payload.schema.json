@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Android accelerometer UDP payload (v1)",
+  "description": "One unencrypted and unauthenticated JSON object per UDP datagram in the insecure baseline. Sent over Wi-Fi to the Raspberry Pi gateway UDP port 5005. Receivers must validate finite values separately; JSON Schema number alone does not capture NaN from permissive JSON parsers.",
+  "type": "object",
+  "required": ["x", "y", "z"],
+  "properties": {
+    "seq": {"type": "integer", "minimum": 0},
+    "timestamp_ms": {"type": "integer", "minimum": 0},
+    "x": {"type": "number", "description": "m/s²"},
+    "y": {"type": "number", "description": "m/s²"},
+    "z": {"type": "number", "description": "m/s²"}
+  },
+  "additionalProperties": false
+}
