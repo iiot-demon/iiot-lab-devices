@@ -2,11 +2,10 @@
 
 ## This repository (`iiot-lab-devices`)
 
-- Source code for the simulated OT device endpoints (`device.py`), their physical environment (`plant.py`, `physics.py`), and optional Python controller (`demo_controller.py`).
-- Demonstration PLC Structured Text (`plc/CONTROL_EXAMPLE.st`). The ST sketch does **not** configure OpenPLC Editor or the Modbus master plugin automatically.
+- Source code for the simulated OT device endpoints (`device.py`), their physical environment (`plant.py`, `physics.py`), and autonomous Python process controller (`demo_controller.py`).
 - Canonical device-side Modbus and Android sensor payload contracts.
 - Eventually, the real Android Gradle project once its source becomes available.
-- Builds the **same Python simulation image** for the sensors, actuators, plant and demo-controller.
+- Builds the **same Python simulation image** for the sensors, actuators, plant and process controller.
 
 ## `iiot-lab-infra`
 
@@ -22,4 +21,4 @@ Owns Node-RED, analytics and integration with hosted Wazuh Cloud (the managed se
 
 ## Behavioral compatibility
 
-This migration intentionally copies the sensor, actuator, plant, controller and PLC sample verbatim from the source archive; only the Docker image packaging/requirements and external repository location change. The existing Modbus register addresses remain unchanged.
+This migration intentionally copies the sensor, actuator, plant, controller from the source archive; only the Docker image packaging/requirements and external repository location change. The existing Modbus register addresses remain unchanged.

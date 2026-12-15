@@ -1,13 +1,12 @@
 # IIoT Lab Devices
 
-Industrial device **implementations** for the IIoT cybersecurity laboratory. This repository is extracted from the provided `iiot-ot-lab.tar(1).gz` archive. It preserves the Python Modbus simulation and demo controller, publishes one reusable Docker image, and documents device protocol contracts.
+Industrial device **implementations** for the IIoT cybersecurity laboratory. This repository is extracted from the provided `iiot-ot-lab.tar(1).gz` archive. It preserves the Python Modbus simulation and autonomous process controller, publishes one reusable Docker image, and documents device protocol contracts.
 
 This repository does **not** deploy the Debian VM, network links, Raspberry Pi gateway, Mosquitto, Node-RED or the cloud SIEM. Deployment is owned by [iiot-lab-infra](https://github.com/iiot-demon/iiot-lab-infra).
 
 ## Structure
 
 - `simulation/`: `device.py`, `plant.py`, `physics.py`, `demo_controller.py`, Dockerfile.
-- `plc/CONTROL_EXAMPLE.st`: example OpenPLC structured text logic (needs manual OpenPLC editor/Modbus master mapping).
 - `contracts/`: Modbus unit/register and UDP accelerometer specifications.
 - `tests/`: behavioral/unit tests.
 - `android/`: reserved for native Android source, **not included in the original uploaded archive**.
@@ -22,7 +21,7 @@ This repository does **not** deploy the Debian VM, network links, Raspberry Pi g
 | `heater` | Modbus FC01/FC05 | coil 0 | on/off |
 | `valve` | Modbus FC01/FC05 | coil 0 | on/off |
 | `plant` | Modbus reads + HTTP control | internal only | models tank and temperature |
-| `demo-controller` | Modbus reads/writes | internal only | stand-in until real PLC master configured |
+| `process-controller` (`demo_controller.py`) | Modbus reads/writes | internal only | autonomous Python feedback controller |
 
 Internal Modbus TCP port **5020**, Unit ID **1**. Host ports 15020/15021/15030/15031 are defined by `iiot-lab-infra`.
 

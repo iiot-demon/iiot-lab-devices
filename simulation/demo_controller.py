@@ -1,15 +1,15 @@
-"""Temporary Python PLC stand-in: DO NOT run alongside an active OpenPLC program.
+"""Autonomous Python process controller for the simulated OT plant.
 
-Read FC04 from sensors, write FC05 to actuators. Replace this container
-with OpenPLC ST program and its Modbus master plugin configuration.
+Reads sensor registers (FC04) and writes actuator coils (FC05).
+Runs locally and independently of gateway and cloud connectivity.
 """
 import logging
 import time
 from pymodbus.client import ModbusTcpClient
 
 logging.basicConfig(level=logging.INFO,
-                    format="%(asctime)s %(levelname)s demo-plc %(message)s")
-LOG = logging.getLogger("demo-plc")
+                    format="%(asctime)s %(levelname)s process-controller %(message)s")
+LOG = logging.getLogger("process-controller")
 
 
 def read_sensor(host: str):
