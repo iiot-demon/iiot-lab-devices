@@ -33,6 +33,8 @@ for(const [name,modes] of Object.entries(specs)){
  if(name==='environment'){control(form,'Ventilation','ventilation_mode',['normal','stuck_off','stuck_on']);control(form,'Smoke','smoke',['false','true'])}
  const apply=el('button','Apply');apply.type='submit';form.append(apply);
  const restore=el('button','Restore');restore.type='button';form.append(restore);
+ const shortcuts={valve:[['Jam closed',{mode:'stuck_off'}],['Concealed jam',{mode:'concealed_stuck_off'}]],heater:[['Stuck ON',{mode:'stuck_on'}]],camera:[['Overcrowd',{mode:'normal',people:7}],['Cover camera',{mode:'obstructed'}],['Disconnect',{mode:'offline'}]],environment:[['Ventilation failure',{ventilation_mode:'stuck_off'}],['Smoke',{smoke:true}]],energy:[['Overload',{mode:'overload'}]]};
+ for(const [label,body] of (shortcuts[name]||[])){const b=el('button',label);b.type='button';b.onclick=()=>change(name,body);form.append(b)}
  cards[name]={form,out};
  form.onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(form));for(const k of ['bias','people','motion'])if(k in body)body[k]=Number(body[k]);if('smoke'in body)body.smoke=body.smoke==='true';await change(name,body)};
  restore.onclick=()=>change(name,baseline(name));
@@ -44,7 +46,7 @@ async function api(name,action,body){
  const r=await fetch('/api/'+name+'/'+action,opts), data=await r.json();if(!r.ok)throw Error(data.error||r.status);return data
 }
 async function refresh(name){const {out}=cards[name];try{out.textContent=JSON.stringify(await api(name,'truth'),null,2);out.className=''}catch(e){out.textContent=e.message;out.className='error'}}
-async function change(name,body){try{await api(name,'fault',body);await refresh(name);status.textContent='Updated '+name}catch(e){status.textContent=name+': '+e.message}}
+async function change(name,body){try{await api(name,'fault',body);for(const [k,v] of Object.entries(body)){const field=cards[name].form.elements.namedItem(k);if(field)field.value=String(v)}await refresh(name);status.textContent='Updated '+name}catch(e){status.textContent=name+': '+e.message}}
 document.querySelector('#refresh').onclick=()=>Promise.all(Object.keys(cards).map(refresh));
 document.querySelector('#reset').onclick=()=>Promise.all(Object.keys(cards).map(n=>change(n,baseline(n))));
 </script></body></html>

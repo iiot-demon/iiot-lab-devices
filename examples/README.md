@@ -23,9 +23,10 @@ python3 simulation/simctl.py valve fault '{"mode":"concealed_stuck_off"}'
 python3 simulation/simctl.py valve truth
 python3 simulation/simctl.py camera fault '{"mode":"normal","people":7}'
 python3 simulation/simctl.py environment fault '{"ventilation_mode":"stuck_off"}'
+python3 -m pip install -r simulation/requirements.txt
 python3 examples/smoke.py
 docker compose -f examples/compose.yaml down
 ```
 
-The smoke test changes simulated device state and restores modes afterward.
+The smoke test validates actual MQTT messages, Modbus reads and management access; it changes simulated device state and restores modes afterward.
 Run it only against this disposable example.
