@@ -1,41 +1,28 @@
-"""Virtual process: reads actuator Modbus coils and updates virtual sensors."""
+"""Virtual process: reads physical actuator state and updates virtual sensors."""
 import argparse
-import json
 import logging
 import os
 import time
-from urllib.request import Request, urlopen
 
-from pymodbus.client import ModbusTcpClient
+from sim_http import request_json
 from physics import Tank
 
 LOG = logging.getLogger("plant")
 
 
-def actuator_enabled(host: str, port=5020) -> bool:
-    # One short-lived TCP connection per cycle is simple and makes recovery
-    # from restarting individual device containers predictable.
-    client = ModbusTcpClient(host, port=port, timeout=0.7, retries=0)
-    try:
-        if not client.connect():
-            raise ConnectionError(f"{host}:{port} unavailable")
-        response = client.read_coils(address=0, count=1, device_id=1)
-        if response.isError():
-            raise RuntimeError(f"Modbus error from {host}: {response}")
-        return bool(response.bits[0])
-    finally:
-        client.close()
+def management_host(host):
+    return host + os.getenv("SIM_HOST_SUFFIX", "") + ":8000"
+
+
+def actuator_enabled(host: str) -> bool:
+    result = request_json(management_host(host), "/physical",
+                          token=os.getenv("SIM_TOKEN"))
+    return bool(result["enabled"])
 
 
 def send_measurement(host: str, value: float):
-    data = json.dumps({"value": value}).encode("utf-8")
-    request = Request(
-        f"http://{host}:8000/value", data=data,
-        headers={"Content-Type": "application/json"}, method="POST"
-    )
-    with urlopen(request, timeout=0.7) as response:
-        if response.status != 200:
-            raise RuntimeError(f"HTTP {response.status} from {host}")
+    request_json(management_host(host), "/value", {"value": value},
+                 token=os.getenv("SIM_TOKEN"))
 
 
 def main():

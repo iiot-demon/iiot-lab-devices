@@ -1,0 +1,116 @@
+# Standalone development sandbox, not the lab deployment.
+name: iiot-device-dev
+x-device: &device
+  build: ../simulation
+  image: iiot-lab/devices:local
+x-env: &env
+  SIM_TOKEN: ${SIM_TOKEN:?export SIM_TOKEN first}
+  SIM_HOST_SUFFIX: -mgmt
+services:
+  temperature:
+    <<: *device
+    command: ["python","device.py","--kind","sensor","--name","temperature","--initial","20"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.20
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.20, aliases: [temperature-mgmt]}
+    ports: ["127.0.0.1:15020:5020"]
+  level:
+    <<: *device
+    command: ["python","device.py","--kind","sensor","--name","level","--initial","30"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.21
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.21, aliases: [level-mgmt]}
+    ports: ["127.0.0.1:15021:5020"]
+  heater:
+    <<: *device
+    command: ["python","device.py","--kind","actuator","--name","heater"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.30
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.30, aliases: [heater-mgmt]}
+    ports: ["127.0.0.1:15030:5020"]
+  valve:
+    <<: *device
+    command: ["python","device.py","--kind","actuator","--name","valve"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.31
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.31, aliases: [valve-mgmt]}
+    ports: ["127.0.0.1:15031:5020"]
+  camera:
+    <<: *device
+    command: ["python","iot_device.py","camera"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.50
+      MQTT_HOST: mqtt-broker
+      MQTT_PORT: "1883"
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.50, aliases: [camera-mgmt]}
+    depends_on: [mqtt-broker]
+  environment:
+    <<: *device
+    command: ["python","iot_device.py","environment"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.51
+      MQTT_HOST: mqtt-broker
+      MQTT_PORT: "1883"
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.51, aliases: [environment-mgmt]}
+    depends_on: [mqtt-broker]
+  energy:
+    <<: *device
+    command: ["python","iot_device.py","energy"]
+    environment:
+      <<: *env
+      SIM_HTTP_BIND: 172.30.89.52
+      MQTT_HOST: mqtt-broker
+      MQTT_PORT: "1883"
+    networks:
+      operational: {}
+      management: {ipv4_address: 172.30.89.52, aliases: [energy-mgmt]}
+    depends_on: [mqtt-broker]
+  plant:
+    <<: *device
+    command: [python, plant.py]
+    environment: *env
+    networks: [management]
+    depends_on: [temperature, level, heater, valve]
+  process-controller:
+    <<: *device
+    command: [python, demo_controller.py]
+    networks: [operational]
+    depends_on: [plant, temperature, level, heater, valve]
+  management:
+    <<: *device
+    command: [python, management.py]
+    environment: {<<: *env, MANAGEMENT_BIND: "0.0.0.0"}
+    networks: [management]
+    ports: ["127.0.0.1:8080:8080"]
+  mqtt-broker:
+    image: eclipse-mosquitto:2
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    networks: [operational]
+    ports: ["127.0.0.1:18883:1883"]
+networks:
+  operational:
+    driver: bridge
+    ipam:
+      config: [{subnet: 172.30.90.0/24}]
+  management:
+    driver: bridge
+    ipam:
+      config: [{subnet: 172.30.89.0/24}]

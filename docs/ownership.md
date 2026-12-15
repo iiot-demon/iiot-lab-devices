@@ -3,6 +3,7 @@
 ## This repository (`iiot-lab-devices`)
 
 - Source code for the simulated OT device endpoints (`device.py`), their physical environment (`plant.py`, `physics.py`), and autonomous Python process controller (`demo_controller.py`).
+- Smart camera metadata, environmental/ventilation and energy models; research-only simulation console and fault injection API.
 - Canonical device-side Modbus and Android sensor payload contracts.
 - Eventually, the real Android Gradle project once its source becomes available.
 - Builds the **same Python simulation image** for the sensors, actuators, plant and process controller.
@@ -21,4 +22,4 @@ Owns Node-RED, analytics and integration with hosted Wazuh Cloud (the managed se
 
 ## Behavioral compatibility
 
-This migration intentionally copies the sensor, actuator, plant, controller from the source archive; only the Docker image packaging/requirements and external repository location change. The existing Modbus register addresses remain unchanged.
+The Modbus register addresses and control algorithm remain unchanged. The plant uses the private physical-state HTTP endpoint to distinguish actual behavior from reported coils. New device telemetry uses MQTT; deployment and network isolation remain the responsibility of infrastructure and gateway repositories.

@@ -1,22 +1,16 @@
-"""Generic virtual Modbus TCP device (PyModbus 3.11.x).
-
-Sensors expose input register 0 (FC04). The plant simulator updates the
-read-only sensor measurement using a private HTTP POST /value endpoint.
-Actuators accept coil 0 writes (FC05) and expose it for reads (FC01).
-"""
-
+"""Virtual Modbus device; existing FC04/FC01/FC05 contracts are unchanged."""
 import argparse
-import json
 import logging
 import math
 import os
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from pymodbus.datastore import (
     ModbusDeviceContext, ModbusSequentialDataBlock, ModbusServerContext
 )
 from pymodbus.server import StartTcpServer
+from faults import Sensor, Actuator
+from sim_http import start_http, management_guard
 
 LOG = logging.getLogger("device")
 
@@ -31,7 +25,32 @@ def encode_signed(value: float, scale: int) -> int:
     return raw & 0xFFFF
 
 
-def parse_args():
+class DeviceStore(ModbusDeviceContext):
+    """Keep the commanded coil in the datastore; FC01 reports observed state."""
+    def __init__(self, actuator=None):
+        self.lock = threading.RLock()
+        self.actuator = actuator
+        super().__init__(co=ModbusSequentialDataBlock(0, [0] * 16),
+                         di=ModbusSequentialDataBlock(0, [0] * 16),
+                         hr=ModbusSequentialDataBlock(0, [0] * 16),
+                         ir=ModbusSequentialDataBlock(0, [0] * 16))
+
+    def command(self):
+        return bool(super().getValues(1, 0, 1)[0])
+
+    def getValues(self, func_code, address, count=1):
+        with self.lock:
+            values = super().getValues(func_code, address, count)
+            if self.actuator is not None and func_code == 1 and address == 0 and isinstance(values, list):
+                values[0] = self.actuator.state(self.command())["reported"]
+            return values
+
+    def setValues(self, func_code, address, values):
+        with self.lock:
+            return super().setValues(func_code, address, values)
+
+
+def main():
     parser = argparse.ArgumentParser(description="Simulated Modbus TCP device")
     parser.add_argument("--kind", choices=("sensor", "actuator"), required=True)
     parser.add_argument("--name", required=True)
@@ -42,72 +61,62 @@ def parse_args():
     args = parser.parse_args()
     if args.scale < 1:
         parser.error("--scale must be positive")
-    return args
-
-
-def main():
-    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"),
-                        format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    args = parse_args()
-
-    # Keep all four Modbus tables allocated; only FC04 is meaningful for a
-    # sensor, and FC01/FC05 are meaningful for an actuator.
-    store = ModbusDeviceContext(
-        co=ModbusSequentialDataBlock(0, [0] * 16),
-        di=ModbusSequentialDataBlock(0, [0] * 16),
-        hr=ModbusSequentialDataBlock(0, [0] * 16),
-        ir=ModbusSequentialDataBlock(0, [0] * 16),
-    )
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    token = os.getenv("SIM_TOKEN", "")
+    sensor = Sensor(args.initial) if args.kind == "sensor" else None
+    actuator = Actuator() if sensor is None else None
+    store = DeviceStore(actuator)
     context = ModbusServerContext(devices=store, single=True)
-    if args.kind == "sensor":
-        store.setValues(4, 0, [encode_signed(args.initial, args.scale)])
 
-    class Handler(BaseHTTPRequestHandler):
-        def reply(self, status, obj):
-            payload = json.dumps(obj).encode("utf-8")
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
+    def sync_sensor():
+        # Saturation avoids invalid Modbus words when injecting a measurement bias.
+        low, high = -32768 / args.scale, 32767 / args.scale
+        store.setValues(4, 0, [encode_signed(max(low, min(high, sensor.reported)), args.scale)])
 
-        def do_GET(self):
-            if self.path == "/health":
-                self.reply(200, {"status": "ok", "name": args.name, "kind": args.kind})
-            elif self.path == "/state":
-                if args.kind == "sensor":
-                    word = store.getValues(4, 0, 1)[0]
-                    signed = word - 65536 if word >= 32768 else word
-                    self.reply(200, {"name": args.name, "value": signed / args.scale})
-                else:
-                    self.reply(200, {"name": args.name, "enabled": bool(store.getValues(1, 0, 1)[0])})
-            else:
-                self.reply(404, {"error": "not found"})
+    if sensor is not None:
+        encode_signed(args.initial, args.scale)
+        sync_sensor()
 
-        def do_POST(self):
-            if self.path != "/value" or args.kind != "sensor":
-                self.reply(404, {"error": "not found"})
-                return
-            try:
-                size = int(self.headers.get("Content-Length", "0"))
-                if not (0 < size <= 1024):
-                    raise ValueError("invalid content length")
-                body = json.loads(self.rfile.read(size))
-                word = encode_signed(body["value"], args.scale)
-            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
-                self.reply(400, {"error": str(exc)})
-                return
-            store.setValues(4, 0, [word])
-            LOG.debug("%s sensor updated: %.2f", args.name, float(body["value"]))
-            self.reply(200, {"ok": True})
+    def truth():
+        if sensor is not None:
+            word = store.getValues(4, 0, 1)[0]
+            reported = (word - 65536 if word >= 32768 else word) / args.scale
+            return {"actual": sensor.actual, "reported": reported, "mode": sensor.mode,
+                    "bias": sensor.bias}
+        return actuator.state(store.command())
 
-        def log_message(self, fmt, *args_):
-            LOG.debug("http %s %s", self.address_string(), fmt % args_)
+    def dispatch(method, path, body, headers):
+        with store.lock:
+            allowed = management_guard(headers, token)
+            if path in ("/fault", "/truth") and not allowed:
+                return 403, {"error": "management authentication required"}
+            # Legacy plant traffic remains compatible when no token is configured.
+            if path in ("/physical", "/value") and token and not allowed:
+                return 403, {"error": "management authentication required"}
+            if method == "GET" and path == "/health":
+                return 200, {"status": "ok", "name": args.name, "kind": args.kind}
+            if method == "GET" and path == "/state":
+                state = truth()
+                return 200, {"name": args.name, **({"value": state["reported"]} if sensor else
+                                                  {"enabled": state["reported"]})}
+            if method == "GET" and path == "/truth":
+                return 200, {"name": args.name, **truth()}
+            if method == "GET" and path == "/physical" and actuator:
+                return 200, {"enabled": truth()["actual"]}
+            if method == "POST" and path == "/value" and sensor:
+                value = float(body["value"])
+                encode_signed(value, args.scale)
+                sensor.update(value)
+                sync_sensor()
+                return 200, {"ok": True}
+            if method == "POST" and path == "/fault":
+                (sensor or actuator).configure(body)
+                if sensor:
+                    sync_sensor()
+                return 200, truth()
+            return 404, {"error": "not found"}
 
-    http = ThreadingHTTPServer(("0.0.0.0", args.http_port), Handler)
-    threading.Thread(target=http.serve_forever, name="control-http", daemon=True).start()
-    LOG.info("%s (%s): Modbus TCP :%s; control HTTP :%s",
-             args.name, args.kind, args.modbus_port, args.http_port)
+    http = start_http(args.http_port, dispatch)
     try:
         StartTcpServer(context=context, address=("0.0.0.0", args.modbus_port))
     finally:

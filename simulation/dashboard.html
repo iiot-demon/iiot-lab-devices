@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factory experiment console</title>
+<style>
+*{box-sizing:border-box}body{font:15px system-ui;background:#101722;color:#e5edf7;margin:0}main{max-width:1100px;margin:auto;padding:28px}h1{margin:0}p{color:#a7b5c7}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}article{border:1px solid #344256;border-radius:10px;padding:15px;background:#182231}h2{font-size:17px;margin:0 0 12px}label{display:block;margin:10px 0 4px}input,select,button{font:inherit;background:#101722;color:#e5edf7;border:1px solid #53677d;border-radius:6px;padding:8px}input,select{width:100%}button{cursor:pointer;margin:8px 5px 0 0}button:hover{background:#30445a}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;min-height:45px;color:#b9d5e5}.error{color:#ffaaa5}.notice{border-left:3px solid #e4b46b;padding-left:12px}.toolbar{margin:20px 0;max-width:420px}
+</style></head><body><main>
+<h1>Factory experiment console</h1><p class="notice">Research-only ground truth. Not the operational cloud dashboard. Changes affect simulated devices only.</p>
+<div class="toolbar"><label for="token">Management token</label><input id="token" type="password" autocomplete="off"><button id="refresh">Refresh truth</button><button id="reset">Restore all modes</button><p id="status" role="status"></p></div>
+<section id="devices"></section></main>
+<script>
+const specs={
+ temperature:['normal','bias','frozen'],level:['normal','bias','frozen'],
+ heater:['normal','stuck_off','stuck_on','false_report_off','false_report_on','concealed_stuck_off','concealed_stuck_on'],
+ valve:['normal','stuck_off','stuck_on','false_report_off','false_report_on','concealed_stuck_off','concealed_stuck_on'],
+ camera:['normal','obstructed','displaced','offline','frozen'],
+ environment:['normal','offline','frozen','co2_bias'],energy:['normal','offline','frozen','power_bias','overload']
+};
+const root=document.querySelector('#devices'), status=document.querySelector('#status'), token=document.querySelector('#token');
+const el=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
+function control(parent,label,name,options){
+ const l=el('label',label), x=options?el('select'):el('input'); x.name=name;
+ if(options)for(const o of options){const opt=el('option',o);opt.value=o;x.append(opt)}
+ else{x.type='number';x.step='any'}
+ l.append(x);parent.append(l);return x
+}
+const cards={};
+for(const [name,modes] of Object.entries(specs)){
+ const card=el('article'), form=el('form'), out=el('pre','Not loaded');
+ card.append(el('h2',name),form,out);root.append(card);
+ const mode=control(form,'Fault mode','mode',modes);
+ if(name==='temperature'||name==='level'){const x=control(form,'Bias (engineering units)','bias');x.value=10}
+ if(name==='camera'){let x=control(form,'People (0–10)','people');x.min=0;x.max=10;x.step=1;x.value=1;x=control(form,'Motion (0–1)','motion');x.min=0;x.max=1;x.value=.15}
+ if(name==='environment'){control(form,'Ventilation','ventilation_mode',['normal','stuck_off','stuck_on']);control(form,'Smoke','smoke',['false','true'])}
+ const apply=el('button','Apply');apply.type='submit';form.append(apply);
+ const restore=el('button','Restore');restore.type='button';form.append(restore);
+ cards[name]={form,out};
+ form.onsubmit=async e=>{e.preventDefault();const body=Object.fromEntries(new FormData(form));for(const k of ['bias','people','motion'])if(k in body)body[k]=Number(body[k]);if('smoke'in body)body.smoke=body.smoke==='true';await change(name,body)};
+ restore.onclick=()=>change(name,baseline(name));
+}
+function baseline(name){return name==='camera'?{mode:'normal',people:1,motion:.15}:name==='environment'?{mode:'normal',ventilation_mode:'normal',smoke:false}:{mode:'normal'}}
+async function api(name,action,body){
+ const opts={headers:{Authorization:'Bearer '+token.value}};
+ if(body){opts.method='POST';opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
+ const r=await fetch('/api/'+name+'/'+action,opts), data=await r.json();if(!r.ok)throw Error(data.error||r.status);return data
+}
+async function refresh(name){const {out}=cards[name];try{out.textContent=JSON.stringify(await api(name,'truth'),null,2);out.className=''}catch(e){out.textContent=e.message;out.className='error'}}
+async function change(name,body){try{await api(name,'fault',body);await refresh(name);status.textContent='Updated '+name}catch(e){status.textContent=name+': '+e.message}}
+document.querySelector('#refresh').onclick=()=>Promise.all(Object.keys(cards).map(refresh));
+document.querySelector('#reset').onclick=()=>Promise.all(Object.keys(cards).map(n=>change(n,baseline(n))));
+</script></body></html>

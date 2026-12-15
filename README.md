@@ -25,6 +25,22 @@ This repository does **not** deploy the Debian VM, network links, Raspberry Pi g
 
 Internal Modbus TCP port **5020**, Unit ID **1**. Host ports 15020/15021/15030/15031 are defined by `iiot-lab-infra`.
 
+## Smart factory expansion
+
+- Existing Modbus devices support sensor bias/freeze and mechanical or reporting faults.
+- `iot_device.py camera`: simulated video analytics metadata (no video).
+- `iot_device.py environment`: accelerated CO2, temperature, humidity, particulate and ventilation model.
+- `iot_device.py energy`: simulated energy meter driven by physical heater and ventilation.
+- `management.py`, `dashboard.html`, `simctl.py`: isolated researcher fault injection and ground truth.
+- `world.py`, `faults.py`, `sim_http.py`, `telemetry.py`: shared model and protocol implementation.
+
+See [management contract](contracts/simulation-management.md) and [MQTT telemetry contract](contracts/iot-telemetry.md).
+No extra video/ML framework or database is required. The existing Modbus register contract is unchanged.
+The plant now reads actual actuator state over its private HTTP path, not the reported coil.
+The phone accelerometer remains a real external device owned by the gateway.
+
+**Try everything locally:** [standalone development example](examples/README.md).
+
 ## Tests
 
 ```bash
