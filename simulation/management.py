@@ -12,10 +12,10 @@ LOG = logging.getLogger("management")
 def main():
     logging.basicConfig(level=logging.INFO)
     token = os.getenv("SIM_TOKEN", "")
-    if not token:
-        raise SystemExit("SIM_TOKEN is required")
     suffix = os.getenv("SIM_HOST_SUFFIX", "")
     html = Path(__file__).with_name("dashboard.html").read_text()
+    if not token:
+        html = html.replace('<label for="token">Management token</label><input id="token" type="password" autocomplete="off">', "")
 
     def dispatch(method, path, body, headers):
         if method == "GET" and path == "/":
