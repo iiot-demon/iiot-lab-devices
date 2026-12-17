@@ -13,8 +13,8 @@ def main():
     p.add_argument("body", nargs="?")
     args = p.parse_args()
     token = os.getenv("SIM_TOKEN")
-    if not token:
-        p.error("SIM_TOKEN required")
+    if not token and os.getenv("SIM_LOCAL_UNAUTHENTICATED") != "1":
+        p.error("SIM_TOKEN required outside local unauthenticated mode")
     if args.action == "fault" and not args.body:
         p.error("fault requires a JSON body")
     body = json.loads(args.body) if args.body else None

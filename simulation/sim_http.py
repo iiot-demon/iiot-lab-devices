@@ -1,4 +1,4 @@
-"""Small internal HTTP API; fault/ground-truth endpoints require a token."""
+"""Small internal HTTP API; token checks are optional for a local lab."""
 import hmac
 import json
 import logging
@@ -74,4 +74,4 @@ def start_http(port, dispatch, bind=None):
 
 
 def management_guard(headers, token):
-    return authorized(headers.get("Authorization"), token)
+    return (not token and os.getenv("SIM_LOCAL_UNAUTHENTICATED") == "1") or authorized(headers.get("Authorization"), token)

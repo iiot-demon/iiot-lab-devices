@@ -41,7 +41,8 @@ for(const [name,modes] of Object.entries(specs)){
 }
 function baseline(name){return name==='camera'?{mode:'normal',people:1,motion:.15}:name==='environment'?{mode:'normal',ventilation_mode:'normal',smoke:false}:{mode:'normal'}}
 async function api(name,action,body){
- const opts={headers:{Authorization:'Bearer '+token.value}};
+ const opts={headers:{}};
+ if(token && token.value) opts.headers.Authorization='Bearer '+token.value;
  if(body){opts.method='POST';opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
  const r=await fetch('/api/'+name+'/'+action,opts), data=await r.json();if(!r.ok)throw Error(data.error||r.status);return data
 }
