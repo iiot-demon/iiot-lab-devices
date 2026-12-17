@@ -12,6 +12,8 @@ LOG = logging.getLogger("management")
 def main():
     logging.basicConfig(level=logging.INFO)
     token = os.getenv("SIM_TOKEN", "")
+    if not token and os.getenv("SIM_LOCAL_UNAUTHENTICATED") != "1":
+        raise SystemExit("SIM_TOKEN is required outside local unauthenticated mode")
     suffix = os.getenv("SIM_HOST_SUFFIX", "")
     html = Path(__file__).with_name("dashboard.html").read_text()
     if not token:

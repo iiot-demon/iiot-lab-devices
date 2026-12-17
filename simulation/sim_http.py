@@ -74,4 +74,4 @@ def start_http(port, dispatch, bind=None):
 
 
 def management_guard(headers, token):
-    return not token or authorized(headers.get("Authorization"), token)
+    return (not token and os.getenv("SIM_LOCAL_UNAUTHENTICATED") == "1") or authorized(headers.get("Authorization"), token)
