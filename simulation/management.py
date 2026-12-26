@@ -3,7 +3,7 @@ import logging
 import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from sim_http import start_http, management_guard, request_json
+from sim_http import start_http, management_guard, request_json, simulation_token
 
 DEVICES = ("temperature", "level", "heater", "valve", "camera", "environment", "energy")
 LOG = logging.getLogger("management")
@@ -11,7 +11,7 @@ LOG = logging.getLogger("management")
 
 def main():
     logging.basicConfig(level=logging.INFO)
-    token = os.getenv("SIM_TOKEN", "")
+    token = simulation_token()
     if not token:
         raise SystemExit("SIM_TOKEN is required")
     suffix = os.getenv("SIM_HOST_SUFFIX", "")

@@ -4,7 +4,7 @@ import logging
 import os
 import time
 
-from sim_http import request_json
+from sim_http import request_json, simulation_token
 from physics import Tank
 
 LOG = logging.getLogger("plant")
@@ -16,13 +16,13 @@ def management_host(host):
 
 def actuator_enabled(host: str) -> bool:
     result = request_json(management_host(host), "/physical",
-                          token=os.getenv("SIM_TOKEN"))
+                          token=simulation_token())
     return bool(result["enabled"])
 
 
 def send_measurement(host: str, value: float):
     request_json(management_host(host), "/value", {"value": value},
-                 token=os.getenv("SIM_TOKEN"))
+                 token=simulation_token())
 
 
 def main():
