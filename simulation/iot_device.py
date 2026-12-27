@@ -5,7 +5,7 @@ import os
 import threading
 import time
 from dataclasses import asdict
-from sim_http import start_http, request_json, management_guard
+from sim_http import start_http, request_json, management_guard, simulation_token
 from telemetry import Publisher
 from world import Camera, Environment, Energy
 
@@ -27,7 +27,7 @@ def main():
     if not 0.2 <= args.period <= 60:
         parser.error("period must be between 0.2 and 60 seconds")
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-    token = os.getenv("SIM_TOKEN", "")
+    token = simulation_token()
     kind = args.kind
     name = args.device_id or kind + "-01"
     model = {"camera": Camera, "environment": Environment, "energy": Energy}[kind]()

@@ -4,8 +4,9 @@ Reads sensor registers (FC04) and writes actuator coils (FC05).
 Runs locally and independently of gateway and cloud connectivity.
 """
 import logging
+import os
 import time
-from pymodbus.client import ModbusTcpClient
+from modbus_tls import modbus_client
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s process-controller %(message)s")
@@ -13,7 +14,7 @@ LOG = logging.getLogger("process-controller")
 
 
 def read_sensor(host: str):
-    client = ModbusTcpClient(host, port=5020, timeout=0.7, retries=0)
+    client = modbus_client(host, port=5020, timeout=1.5 if os.getenv("MODBUS_TLS_DIR") else 0.7, retries=0)
     try:
         if not client.connect():
             raise ConnectionError(f"{host} unavailable")
@@ -27,7 +28,7 @@ def read_sensor(host: str):
 
 
 def write_actuator(host: str, on: bool):
-    client = ModbusTcpClient(host, port=5020, timeout=0.7, retries=0)
+    client = modbus_client(host, port=5020, timeout=1.5 if os.getenv("MODBUS_TLS_DIR") else 0.7, retries=0)
     try:
         if not client.connect():
             raise ConnectionError(f"{host} unavailable")

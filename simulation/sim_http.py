@@ -6,8 +6,22 @@ import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
+from pathlib import Path
+from transport_tls import required_path, client_context, server_context
 
 LOG = logging.getLogger(__name__)
+
+
+def simulation_token():
+    path = os.getenv("SIM_TOKEN_FILE")
+    if path:
+        value = Path(path).read_text().strip()
+        if not value:
+            raise RuntimeError("Empty simulation token file")
+        return value
+    if os.getenv("IIOT_TLS_REQUIRED") == "1":
+        raise RuntimeError("SIM_TOKEN_FILE required")
+    return os.getenv("SIM_TOKEN", "")
 
 
 def authorized(header, token):
@@ -23,8 +37,11 @@ def request_json(host, path, body=None, token=None, timeout=1.5):
     if body is not None:
         headers["Content-Type"] = "application/json"
         data = json.dumps(body, allow_nan=False).encode()
-    with urlopen(Request(f"http://{host}{path}", data=data, headers=headers),
-                 timeout=timeout) as response:
+    directory = required_path("SIM_TLS_DIR")
+    scheme = "https" if directory else "http"
+    ctx = client_context(directory) if directory else None
+    with urlopen(Request(f"{scheme}://{host}{path}", data=data, headers=headers),
+                 timeout=timeout, context=ctx) as response:
         return json.load(response)
 
 
@@ -69,6 +86,9 @@ def start_http(port, dispatch, bind=None):
             LOG.debug(fmt, *args)
 
     server = ThreadingHTTPServer((bind or os.getenv("SIM_HTTP_BIND", "0.0.0.0"), port), Handler)
+    directory = required_path("SIM_TLS_DIR")
+    if directory:
+        server.socket = server_context(directory).wrap_socket(server.socket, server_side=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 

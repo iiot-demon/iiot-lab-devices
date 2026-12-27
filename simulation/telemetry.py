@@ -6,6 +6,7 @@ import ssl
 import uuid
 import json
 import paho.mqtt.client as mqtt
+from transport_tls import mqtt_tls, required_path
 
 LOG = logging.getLogger(__name__)
 
@@ -23,7 +24,9 @@ class Publisher:
         user = os.getenv("MQTT_USERNAME")
         if user:
             self.client.username_pw_set(user, os.getenv("MQTT_PASSWORD"))
-        if os.getenv("MQTT_TLS", "0") == "1":
+        if required_path("MQTT_TLS_DIR"):
+            mqtt_tls(self.client)
+        elif os.getenv("MQTT_TLS", "0") == "1":
             self.client.tls_set(ca_certs=os.getenv("MQTT_CA_FILE"),
                                 certfile=os.getenv("MQTT_CERT_FILE"),
                                 keyfile=os.getenv("MQTT_KEY_FILE"),

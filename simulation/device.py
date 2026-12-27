@@ -8,9 +8,10 @@ import threading
 from pymodbus.datastore import (
     ModbusDeviceContext, ModbusSequentialDataBlock, ModbusServerContext
 )
-from pymodbus.server import StartTcpServer
+from pymodbus.server import StartTcpServer, StartTlsServer
+from transport_tls import required_path, server_context
 from faults import Sensor, Actuator
-from sim_http import start_http, management_guard
+from sim_http import start_http, management_guard, simulation_token
 
 LOG = logging.getLogger("device")
 
@@ -62,7 +63,7 @@ def main():
     if args.scale < 1:
         parser.error("--scale must be positive")
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
-    token = os.getenv("SIM_TOKEN", "")
+    token = simulation_token()
     sensor = Sensor(args.initial) if args.kind == "sensor" else None
     actuator = Actuator() if sensor is None else None
     store = DeviceStore(actuator)
@@ -118,7 +119,12 @@ def main():
 
     http = start_http(args.http_port, dispatch)
     try:
-        StartTcpServer(context=context, address=("0.0.0.0", args.modbus_port))
+        directory = required_path("MODBUS_TLS_DIR")
+        address = (os.getenv("MODBUS_BIND", "0.0.0.0"), args.modbus_port)
+        if directory:
+            StartTlsServer(context=context, address=address, sslctx=server_context(directory))
+        else:
+            StartTcpServer(context=context, address=address)
     finally:
         http.shutdown()
         http.server_close()
